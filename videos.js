@@ -6,6 +6,16 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "soummam-ad",
+    title: "Soummam — every flavour, on the beat",
+    tag: "Product ad · 3D liquid simulation, kinetic typography & motion design",
+    duration: "0:26",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/soummam-ad.mp4",
+    thumb: "thumbs/soummam-ad.jpg",
+    scenes: [2.1, 17.3, 21.6], // seconds where the hero's preview clips start: previews/soummam-ad-1.mp4 …
+  },
+  {
     id: "bluefin-oil-painting",
     title: "Bluefin — a tuna breaks out of the storm",
     tag: "Short film · Procedural oil painting, particles & kinetic typography",
