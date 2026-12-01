@@ -6,6 +6,16 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "fool-me-remake",
+    title: "Fool me once — a lyric edit rebuilt frame by frame",
+    tag: "Motion design · 3D, kinetic typography & frame-accurate rebuild",
+    duration: "0:30",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/fool-me-remake.mp4",
+    thumb: "thumbs/fool-me-remake.jpg",
+    scenes: [9.5, 14.6, 16.0], // seconds where the hero's preview clips start: previews/fool-me-remake-1.mp4 …
+  },
+  {
     id: "soummam-ad",
     title: "Soummam — every flavour, on the beat",
     tag: "Product ad · 3D liquid simulation, kinetic typography & motion design",
