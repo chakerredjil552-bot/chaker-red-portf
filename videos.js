@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "bushra-pastel-ad",
+    title: "Bushra's School — learn languages, from primary to secondary",
+    tag: "School ad · Kinetic typography, logo animation & frame-accurate rebuild",
+    duration: "0:23",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/bushra-pastel-ad.mp4",
+    thumb: "thumbs/bushra-pastel-ad.jpg",
+    scenes: [10.4, 13.95, 19.45], // seconds where the hero's preview clips start: previews/bushra-pastel-ad-1.mp4 …
+  },
+  {
     id: "yassir-ad",
     title: "Yassir — the night out, saved by a ride",
     tag: "App ad · UI motion design, 3D camera & map animation",
