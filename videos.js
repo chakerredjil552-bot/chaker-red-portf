@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "yassir-ad",
+    title: "Yassir — the night out, saved by a ride",
+    tag: "App ad · UI motion design, 3D camera & map animation",
+    duration: "0:23",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/yassir-ad.mp4",
+    thumb: "thumbs/yassir-ad.jpg",
+    scenes: [4.3, 11.6, 16.5], // seconds where the hero's preview clips start: previews/yassir-ad-1.mp4 …
+  },
+  {
     id: "fool-me-remake",
     title: "Fool me once — a lyric edit rebuilt frame by frame",
     tag: "Motion design · 3D, kinetic typography & frame-accurate rebuild",
