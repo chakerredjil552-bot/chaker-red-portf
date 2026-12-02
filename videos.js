@@ -12,9 +12,9 @@ window.VIDEOS = [
     duration: "0:23",
     ratio: "16:9",
     socialLikes: 0, // real likes this video got on social media; site likes add on top
-    file: "videos/bushra-pastel-ad.mp4",
+    file: "videos/bushra-pastel-ad.mp4?v=2",
     thumb: "thumbs/bushra-pastel-ad.jpg",
-    scenes: [10.4, 13.95, 19.45], // seconds where the hero's preview clips start: previews/bushra-pastel-ad-1.mp4 …
+    scenes: [10.4, 14.75, 19.45], // seconds where the hero's preview clips start: previews/bushra-pastel-ad-1.mp4 …
   },
   {
     id: "yassir-ad",
