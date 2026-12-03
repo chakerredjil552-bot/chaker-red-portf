@@ -6,14 +6,25 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "chaker-commissions-promo",
+    title: "Chaker Red — my commissions are open",
+    tag: "Self promo · Kinetic typography, liquid morph & mascot animation at 120 fps",
+    duration: "0:23",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/chaker-commissions-promo.mp4",
+    thumb: "thumbs/chaker-commissions-promo.jpg",
+    scenes: [1.5, 4.0, 13.4], // seconds where the hero's preview clips start: previews/chaker-commissions-promo-1.mp4 …
+  },
+  {
     id: "rdj-design-ad",
     title: "RDJ Design — see your project before it's built",
     tag: "Architecture ad · Kinetic typography, isometric 3D & real maquette footage",
     duration: "0:37",
     socialLikes: 0, // real likes this video got on social media; site likes add on top
-    file: "videos/rdj-design-ad.mp4",
-    thumb: "thumbs/rdj-design-ad.jpg",
-    scenes: [9.7, 11.0, 28.6], // seconds where the hero's preview clips start: previews/rdj-design-ad-1.mp4 …
+    file: "videos/rdj-design-ad.mp4?v=2",
+    thumb: "thumbs/rdj-design-ad.jpg?v=2",
+    scenes: [2.9, 11.0, 28.6], // seconds where the hero's preview clips start: previews/rdj-design-ad-1.mp4 …
   },
   {
     id: "bushra-pastel-ad",
