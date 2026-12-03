@@ -6,6 +6,16 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "rdj-design-ad",
+    title: "RDJ Design — see your project before it's built",
+    tag: "Architecture ad · Kinetic typography, isometric 3D & real maquette footage",
+    duration: "0:37",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/rdj-design-ad.mp4",
+    thumb: "thumbs/rdj-design-ad.jpg",
+    scenes: [9.7, 11.0, 28.6], // seconds where the hero's preview clips start: previews/rdj-design-ad-1.mp4 …
+  },
+  {
     id: "bushra-pastel-ad",
     title: "Bushra's School — learn languages, from primary to secondary",
     tag: "School ad · Kinetic typography, logo animation & frame-accurate rebuild",
