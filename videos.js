@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "iris-out-remake",
+    title: "IRIS OUT — motion graphics remake at 240 fps",
+    tag: "Lyric motion graphics remake · Kinetic typography, liquid morph, neon glow & particles at 240 fps",
+    duration: "0:21",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/iris-out-remake.mp4",
+    thumb: "thumbs/iris-out-remake.jpg",
+    scenes: [2.6, 9.3, 12.6],
+  },
+  {
     id: "chaker-commissions-promo",
     title: "Chaker Red — my commissions are open",
     tag: "Self promo · Kinetic typography, liquid morph & mascot animation at 120 fps",
