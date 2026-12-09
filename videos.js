@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "rifka-rifkus-ad",
+    title: "Rifkus chips — an ad for Rifka",
+    tag: "Ad remake · Frame-accurate rebuild at 120 fps, light leaks, whip spin & a falling Instagram post",
+    duration: "0:16",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/rifka-rifkus-ad.mp4",
+    thumb: "thumbs/rifka-rifkus-ad.jpg",
+    scenes: [2.5, 4.8, 6.0],
+  },
+  {
     id: "iris-out-remake",
     title: "IRIS OUT — motion graphics remake at 240 fps",
     tag: "Lyric motion graphics remake · Kinetic typography, liquid morph, neon glow & particles at 240 fps",
