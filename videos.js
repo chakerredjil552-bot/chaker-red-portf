@@ -12,7 +12,7 @@ window.VIDEOS = [
     duration: "0:16",
     ratio: "16:9",
     socialLikes: 0, // real likes this video got on social media; site likes add on top
-    file: "videos/rifka-rifkus-ad.mp4",
+    file: "videos/rifka-rifkus-ad.mp4?v=3",
     thumb: "thumbs/rifka-rifkus-ad.jpg",
     scenes: [2.5, 4.8, 6.0],
   },
