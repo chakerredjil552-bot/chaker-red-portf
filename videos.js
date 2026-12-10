@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "jon-jones-edit",
+    title: "Jon Jones — the king of the UFC",
+    tag: "Sports edit remake · Fire eyes, light wings, lightning & kinetic typography at 120 fps",
+    duration: "0:46",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jon-jones-edit.mp4",
+    thumb: "thumbs/jon-jones-edit.jpg",
+    scenes: [13.35, 44.5, 36.95], // seconds where the hero's preview clips start: previews/jon-jones-edit-1.mp4 …
+  },
+  {
     id: "rifka-rifkus-ad",
     title: "Rifkus chips — an ad for Rifka",
     tag: "Ad remake · Frame-accurate rebuild at 120 fps, light leaks, whip spin & a falling Instagram post",
