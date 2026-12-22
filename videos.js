@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "ai-models-ad",
+    title: "haroungoy — all your AI models on one chart",
+    tag: "Trading app ad remake · 3D charts, glowing cursors & UI motion design, made in EffectCraft",
+    duration: "0:40",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/ai-models-ad.mp4",
+    thumb: "thumbs/ai-models-ad.jpg",
+    scenes: [4.2, 15.2, 30],
+  },
+  {
     id: "khoubai-edit",
     title: "Khoubai — take me to the road",
     tag: "Fan edit remake · Magazine covers, glitch cuts, kinetic typography & 3D camera moves at 60 fps",
