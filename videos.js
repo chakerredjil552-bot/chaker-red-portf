@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "sent-from-above-remake",
+    title: "Sent From Above — a Minecraft love story",
+    tag: "Animation remake · 3D characters, block worlds & kinetic typography in Blender, after JMANIMATIONS · Music: Zak Azoury",
+    duration: "0:49",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/sent-from-above-remake.mp4",
+    thumb: "thumbs/sent-from-above-remake.jpg",
+    scenes: [28.5, 36.3, 45.6],
+  },
+  {
     id: "ai-models-ad",
     title: "haroungoy — all your AI models on one chart",
     tag: "Trading app ad remake · 3D charts, glowing cursors & UI motion design, made in EffectCraft",
