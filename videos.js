@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "khoubai-edit",
+    title: "Khoubai — take me to the road",
+    tag: "Fan edit remake · Magazine covers, glitch cuts, kinetic typography & 3D camera moves at 60 fps",
+    duration: "0:12",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/khoubai-edit.mp4",
+    thumb: "thumbs/khoubai-edit.jpg",
+    scenes: [2.8, 6.05, 1.0],
+  },
+  {
     id: "jon-jones-edit",
     title: "Jon Jones — the king of the UFC",
     tag: "Sports edit remake · Fire eyes, light wings, lightning & kinetic typography at 120 fps",
