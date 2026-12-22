@@ -1,17 +1,18 @@
 /*
  * The man on the floor: a real human figure (the CC0 mannequin of Quaternius' Universal Animation Library, dressed by
  * tools/man.ts in a long coat with a raised collar and short hair), drawn all black, the floor's light and the screen
- * in front of him catching his edges.
+ * before him catching his edges.
  *
- * Like the man in the reel he stands on one spot: he breathes and shifts his weight (the idle clip, with the arms
- * hanging the way they do mid-stride) and looks round slowly, left, right, over one shoulder and the other, holding
- * each look, like someone wondering where he is; he never looks at the screens. His shoulders and upper body follow
- * the head a moment later, quietly, as a real turn does.
+ * He stands on one spot like a man waiting in a cinema: his weight on one leg, the other knee loose, a hand in his coat
+ * pocket, his feet planted. Now and then his weight goes over to the other leg; he breathes; he looks up at the screen
+ * and, once in a while, slowly round. When the screen flares white he lifts a hand against the light. His shoulders and
+ * upper body follow his head a moment later, quietly, as a real turn does.
  *
  * He can also walk (the hero does not use it now): a motion-captured cycle played by the distance he moves, never by
  * the clock, so his feet stay planted.
  *
- * The same skinned mesh is drawn a second time, flattened onto the floor along the light: his shadow.
+ * The same skinned mesh is drawn twice more: flattened onto the floor along the light, his shadow, and upside down
+ * under the floor, his reflection.
  */
 
 import * as THREE from "three";
@@ -37,48 +38,65 @@ export interface Drive {
   dt: number;    // seconds since the last frame; 0 holds him still
   coverL?: number; // 0 .. 1 his left hand up in front of his face
   coverR?: number; // 0 .. 1 his right hand up in front of his face
+  time?: number;   // seconds: his breathing and the slow shift of his weight
 }
 
-/** Now and then he lifts a hand in front of his face, as if against a wind or a strong light that is not there:
- *  first the right, a few seconds later the left. Each lasts about two seconds, raised and lowered smoothly. */
-export const COVER_PERIOD = 10;
-export function cover(t: number): { left: number; right: number } {
-  const u = ((t % COVER_PERIOD) + COVER_PERIOD) % COVER_PERIOD;
-  const up = (a: number, b: number) => Math.min(smoother((u - a) / 0.4), 1 - smoother((u - (b - 0.4)) / 0.4));
-  return { right: Math.max(0, up(1.5, 3.4)), left: Math.max(0, up(6.5, 8.4)) };
+/** Which leg carries him, -1 (left) .. 1 (right). He stands on one for a good while, then lets himself over onto the
+ *  other in about two and a half seconds, like anyone who has been standing a while. */
+export const SHIFT_PERIOD = 27;
+export function weightOn(t: number): number {
+  const u = ((t % SHIFT_PERIOD) + SHIFT_PERIOD) % SHIFT_PERIOD;
+  return 1 - 1.7 * (smoother((u - 12) / 2.6) - smoother((u - 23) / 2.6));
 }
 
-/** Where he looks while he stands and wonders where he is, [seconds, turn, lift]: never up at the screens. He turns
- *  to his left and holds, across to his right and holds, on round over his right shoulder to look behind him, back
- *  through the middle and round over his left shoulder, and back to the front. Each turn takes about two seconds;
- *  the further he turns, the more his upper body turns with his head. The pattern repeats. */
-const WONDER: [number, number, number][] = [
-  [0, 0, 0], [1.0, 0, 0], [2.9, 0.9, 0.02], [4.3, 0.92, 0.03], [6.4, -0.9, 0], [7.8, -0.92, 0.01],
-  [9.7, -1.85, 0.03], [11.2, -1.88, 0.02], [13.4, 0, 0], [15.4, 1.85, 0.03], [16.9, 1.88, 0.02], [18.9, 0, 0],
-  [19.9, 0, 0],
+/** Where he glances while he stands, [seconds, turn]: most of the time ahead, at the screen; then slowly to one side,
+ *  held, and back; to the other; and once in a while round over his shoulder, so his profile shows. Each turn takes
+ *  a second and a half or two, the pace of a man with time. */
+const GLANCES: [number, number][] = [
+  [0, 0], [6, 0], [7.6, 0.55], [10.2, 0.6], [12, 0], [18, 0], [19.7, -0.72], [22, -0.76], [23.9, 0], [30, 0],
+  [32.3, 1.45], [34.4, 1.5], [36.8, 0], [40, 0],
 ];
-/** How much faster than the table he plays it: each turn takes about two fifths of a second. */
-export const WONDER_PACE = 5.2;
 /** Seconds before the pattern repeats. */
-export const WONDER_PERIOD = WONDER[WONDER.length - 1][0] / WONDER_PACE;
-/** Seconds the shoulders and upper body take to catch up with the head. */
-const FOLLOW = 0.12;
+export const GLANCE_PERIOD = GLANCES[GLANCES.length - 1][0];
+/** How quickly his shoulders and upper body catch up with his head (a spring, radians a second). */
+const FOLLOW = 5.5;
 
-export function wonder(t: number): { look: number; lift: number } {
-  const T = WONDER[WONDER.length - 1][0];
-  const u = (((t * WONDER_PACE) % T) + T) % T;
+export function glance(t: number): number {
+  const u = ((t % GLANCE_PERIOD) + GLANCE_PERIOD) % GLANCE_PERIOD;
   let i = 0;
-  while (i < WONDER.length - 2 && WONDER[i + 1][0] <= u) i++;
-  const [t0, l0, p0] = WONDER[i], [t1, l1, p1] = WONDER[i + 1];
-  const k = smoother((u - t0) / (t1 - t0));
-  return { look: l0 + (l1 - l0) * k, lift: p0 + (p1 - p0) * k };
+  while (i < GLANCES.length - 2 && GLANCES[i + 1][0] <= u) i++;
+  const [t0, a] = GLANCES[i], [t1, b] = GLANCES[i + 1];
+  return a + (b - a) * smoother((u - t0) / (t1 - t0));
 }
 
-/** The idle clip with the arms (and hands) taken from the walk as they pass the body: hanging, relaxed. */
-export function standing(idle: THREE.AnimationClip, walk: THREE.AnimationClip): THREE.AnimationClip {
+/** How far his fingers are closed: 0 straight, 1 the fists the library gives him. A hand at rest is a little curled. */
+const CURL = 0.4;
+const FINGER = /^DEF-(f_|thumb)/;
+
+/** How he stands, in his own frame (metres, he faces +z, his right is -x). */
+export const STANCE = {
+  // where his ankles are, and how far each foot turns out: the left a little forward and further out
+  footL: { x: 0.142, z: 0.03, out: 0.4 },
+  footR: { x: -0.112, z: -0.05, out: 0.14 },
+  sway: 0.05,    // how far his hips go over the leg that carries him
+  drop: 0.026,   // his hips a little lower than bolt upright, so the free knee can bend
+  tilt: 0.075,   // that hip higher than the other, radians
+  // his left hand: in his coat pocket, the elbow out and back
+  pocket: { x: 0.155, y: 0.935, z: 0.03 },
+  into: { x: 0.5, z: 0.2 },   // the way that hand points: down, this much inward and forward
+};
+
+/** Standing: his legs and body as the model was built (upright, square, feet flat), his arms and hands from the walk
+ *  as they pass the body: hanging, relaxed. The library's own idle is a fighter's crouch, one foot behind the other. */
+export function standing(idle: THREE.AnimationClip, walk: THREE.AnimationClip, model: THREE.Object3D): THREE.AnimationClip {
   const tracks = idle.tracks.map((tr) => {
+    const dot = tr.name.lastIndexOf("."), prop = tr.name.slice(dot + 1) as "quaternion" | "position" | "scale";
+    const Track = tr.constructor as new (name: string, times: number[], values: number[]) => THREE.KeyframeTrack;
     const w = ARM.test(tr.name) ? walk.tracks.find((x) => x.name === tr.name) : undefined;
-    if (!w) return tr;
+    if (!w) {
+      const bone = model.getObjectByName(tr.name.slice(0, dot));
+      return bone ? new Track(tr.name, [0], bone[prop].toArray() as number[]) : tr;
+    }
     // every track has its own interpolant (linear, or slerp for rotations); three.js leaves it out of the types
     const lerp = (w as unknown as { createInterpolant(): THREE.Interpolant }).createInterpolant();
     const at = (t: number): number[] => Array.from(lerp.evaluate(t) as ArrayLike<number>);
@@ -86,7 +104,9 @@ export function standing(idle: THREE.AnimationClip, walk: THREE.AnimationClip): 
     const v = a.slice();
     if (tr instanceof THREE.QuaternionKeyframeTrack) THREE.Quaternion.slerpFlat(v, 0, a, 0, b, 0, 0.5);
     else for (let i = 0; i < v.length; i++) v[i] = (a[i] + b[i]) / 2;
-    const Track = tr.constructor as new (name: string, times: number[], values: number[]) => THREE.KeyframeTrack;
+    // his fists let go
+    const open = FINGER.test(tr.name) && prop === "quaternion" ? model.getObjectByName(tr.name.slice(0, dot)) : undefined;
+    if (open) THREE.Quaternion.slerpFlat(v, 0, open.quaternion.toArray(), 0, v.slice(), 0, CURL);
     return new Track(tr.name, [0], v);
   });
   return new THREE.AnimationClip("stand", idle.duration, tracks);
@@ -103,6 +123,7 @@ const VERT = /* glsl */ `
   varying vec3 vN;
   varying vec3 vV;
   varying float vY;
+  uniform float uMirror;
   void main() {
     #include <beginnormal_vertex>
     #include <skinbase_vertex>
@@ -112,6 +133,8 @@ const VERT = /* glsl */ `
     vec4 world = modelMatrix * vec4(transformed, 1.0);
     vY = world.y;
     vN = normalize(mat3(modelMatrix) * objectNormal);
+    // his reflection: the same man upside down under the floor
+    world.y *= uMirror; vN.y *= uMirror;
     vV = cameraPosition - world.xyz;
     gl_Position = projectionMatrix * viewMatrix * world;
   }
@@ -129,12 +152,15 @@ const FRAG = /* glsl */ `
     vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0);
     float edge = 1.0 - abs(dot(n, normalize(vV)));
     // the floor lights him from below: its rim is strongest low down
-    float low = 0.4 + 0.6 * smoothstep(1.9, 0.1, vY);
-    // the screen in front catches the edges that face it, in its colour
-    float lit = pow(edge, 3.0) * max(0.0, dot(n, uGlowDir));
+    float low = 0.25 + 0.75 * smoothstep(2.2, 0.1, abs(vY));
+    // the screen before him wraps round his edges, in its colour: strongest on the head and shoulders it hangs over
+    float lit = (pow(edge, 4.0) + 0.02 * edge) * smoothstep(-0.35, 0.6, dot(n, uGlowDir)) * (0.45 + 0.55 * smoothstep(0.6, 2.4, abs(vY)));
+    // a cold light from high up the well on his shoulders and hair, just enough to read the folds of the coat
+    float top = max(0.0, n.y);
+    vec3 cold = uRim * (0.012 * top + 0.22 * top * pow(edge, 3.0)) + vec3(0.0035, 0.004, 0.007) * max(0.0, dot(n, normalize(vV)));
     // a flash of white light: all of him lit for a moment, the edges brightest
     vec3 flash = vec3(1.0, 0.97, 0.92) * uFlash * (0.35 + 0.9 * pow(edge, 1.5));
-    gl_FragColor = vec4(uBase + uRim * pow(edge, 3.4) * low * 0.6 + uGlow * lit + flash, 1.0);
+    gl_FragColor = vec4(uBase + cold + uRim * pow(edge, 3.4) * low * 0.6 + uGlow * lit + flash, 1.0);
     #include <colorspace_fragment>
   }
 `;
@@ -150,10 +176,16 @@ export class Man {
   private acts?: { stand: THREE.AnimationAction; walk: THREE.AnimationAction; reach: THREE.AnimationAction };
   private bones?: {
     waist: THREE.Bone; back: THREE.Bone; chest: THREE.Bone; neck: THREE.Bone; head: THREE.Bone; armL: THREE.Bone; armR: THREE.Bone;
-    foreL: THREE.Bone; foreR: THREE.Bone; handL: THREE.Bone; handR: THREE.Bone;
+    foreL: THREE.Bone; foreR: THREE.Bone; handL: THREE.Bone; handR: THREE.Bone; palmL: THREE.Bone;
+    hips: THREE.Bone; thighL: THREE.Bone; thighR: THREE.Bone; shinL: THREE.Bone; shinR: THREE.Bone; footL: THREE.Bone; footR: THREE.Bone;
   };
-  /** The upper body's share of the turn, a moment behind the head. */
+  /** The upper body's share of the turn, a moment behind the head, and how fast it is turning. */
   private follow = 0;
+  private followV = 0;
+  /** The soles flat on the floor, the way the model was built: each foot's turn in his own frame, and its ankle's height. */
+  private readonly flatFoot = { L: new THREE.Quaternion(), R: new THREE.Quaternion(), y: 0.104 };
+  private readonly hipsAt = new THREE.Vector3();
+  private mirror?: THREE.SkinnedMesh;
   private walkLength = 1;
   private readonly q = new THREE.Quaternion();
   private readonly v = new THREE.Vector3();
@@ -161,9 +193,10 @@ export class Man {
   private readonly shadowMaterial: THREE.MeshBasicMaterial;
   private readonly flat = new THREE.Matrix4();
   /** The clip's own pose of the bones moved on top of it (head turn, arms), from the last frame. */
-  private readonly clipPose = [0, 1, 2, 3, 4, 5, 6, 7, 8].map(() => new THREE.Quaternion());
+  private readonly clipPose = Array.from({ length: 17 }, () => new THREE.Quaternion());
   private readonly ik = [0, 1, 2, 3, 4, 5].map(() => new THREE.Vector3());
   private readonly forward = new THREE.Vector3();
+  private readonly elbow = new THREE.Vector3();
 
   /** `prepare` gets the model before it is shown, to build its shaders without a hitch (the page passes
    *  renderer.compileAsync). */
@@ -179,6 +212,7 @@ export class Man {
         uGlow: { value: new THREE.Color(0, 0, 0) },
         uGlowDir: { value: new THREE.Vector3(0, 0, -1) },
         uFlash: { value: 0 },
+        uMirror: { value: 1 },
       },
     });
     this.shadowMaterial = shadowOf(light, this.flat);
@@ -211,15 +245,31 @@ export class Man {
     shadow.frustumCulled = false;
     shadow.renderOrder = 1;
     body.add(shadow);
+    // the reflection: the same again, upside down under the floor; it shares his lights
+    const under = new THREE.ShaderMaterial({
+      vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, uniforms: { ...this.material.uniforms, uMirror: { value: -1 } },
+    });
+    this.mirror = new THREE.SkinnedMesh(body.geometry, under);
+    this.mirror.bind(body.skeleton, body.bindMatrix);
+    this.mirror.frustumCulled = false;
+    body.add(this.mirror);
     const find = (n: string) => model.getObjectByName(n) as THREE.Bone;
     this.bones = {
       waist: find("DEF-spine001"), back: find("DEF-spine002"), chest: find("DEF-spine003"), neck: find("DEF-neck"),
       head: find("DEF-head"), armL: find("DEF-upper_armL"), armR: find("DEF-upper_armR"),
-      foreL: find("DEF-forearmL"), foreR: find("DEF-forearmR"), handL: find("DEF-handL"), handR: find("DEF-handR"),
+      foreL: find("DEF-forearmL"), foreR: find("DEF-forearmR"), handL: find("DEF-handL"), handR: find("DEF-handR"), palmL: find("DEF-f_middle01L"),
+      hips: find("DEF-hips"), thighL: find("DEF-thighL"), thighR: find("DEF-thighR"), shinL: find("DEF-shinL"), shinR: find("DEF-shinR"),
+      footL: find("DEF-footL"), footR: find("DEF-footR"),
     };
+    // his feet as the model was built, flat on the floor, before any clip moves them
+    model.updateMatrixWorld(true);
+    const own = model.getWorldQuaternion(new THREE.Quaternion()).invert();
+    this.bones.footL.getWorldQuaternion(this.flatFoot.L).premultiply(own);
+    this.bones.footR.getWorldQuaternion(this.flatFoot.R).premultiply(own);
+    this.flatFoot.y = model.worldToLocal(this.bones.footL.getWorldPosition(new THREE.Vector3())).y;
     this.mixer = new THREE.AnimationMixer(model);
     this.acts = {
-      stand: this.mixer.clipAction(standing(idle, walk)),
+      stand: this.mixer.clipAction(standing(idle, walk, model)),
       walk: this.mixer.clipAction(walk),
       reach: this.mixer.clipAction(reachArm(reach)),
     };
@@ -227,11 +277,10 @@ export class Man {
     // the walk and the reach are placed by hand: by the distance walked and by how far he reaches
     this.acts.walk.timeScale = 0;
     this.acts.reach.timeScale = 0;
-    // breathing a little slower than the clip: calmer
-    this.acts.stand.timeScale = 0.85;
     this.walkLength = walk.duration;
     this.mixer.update(0);
     this.moved().forEach((b, i) => this.clipPose[i].copy(b.quaternion));
+    this.hipsAt.copy(this.bones.hips.position);
     if (show) this.show(model);
     return true;
   }
@@ -245,6 +294,9 @@ export class Man {
 
   /** A flash of white light over him: 0 none. */
   flash(v: number) { this.material.uniforms.uFlash.value = v; }
+
+  /** Whether his reflection is drawn (only while the floor under him is in the picture). */
+  reflect(on: boolean) { if (this.mirror) this.mirror.visible = on; }
 
   /** The screen's light on his edges: its colour times how bright, and the way to it (world). */
   light(color: THREE.Color, strength: number, toward: THREE.Vector3) {
@@ -266,16 +318,24 @@ export class Man {
     // the turns would pile up while he stands still
     const turned = this.moved();
     turned.forEach((b, i) => b.quaternion.copy(this.clipPose[i]));
+    bones.hips.position.copy(this.hipsAt);
     mixer.update(d.dt);
     turned.forEach((b, i) => this.clipPose[i].copy(b.quaternion));
+    this.hipsAt.copy(bones.hips.position);
 
     // the head on top of the clip: up toward the wall about his own right, then round about the vertical. The head
     // and neck lead; the chest, back and waist follow a moment later and less, so the shoulders turn quietly with it
-    if (d.dt > 0) this.follow += (d.look - this.follow) * (1 - Math.exp(-d.dt / FOLLOW));
+    if (d.dt > 0) {
+      const x = this.follow - d.look, k = (this.followV + FOLLOW * x) * d.dt, e = Math.exp(-FOLLOW * d.dt);
+      this.followV = (this.followV - FOLLOW * k) * e;
+      this.follow = d.look + (x + k) * e;
+    }
     this.root.updateWorldMatrix(true, true);
     this.root.getWorldQuaternion(this.q);
     this.right.set(-1, 0, 0).applyQuaternion(this.q);
     this.forward.set(0, 0, 1).applyQuaternion(this.q);
+    const t = d.time ?? 0, breath = Math.sin((t * Math.PI * 2) / 4.4);
+    if (w < 0.01) this.stand(weightOn(t), breath);
     // the mannequin holds his arms a little out from his sides: closer in, they hang like a slim man's in a coat
     this.turn(bones.armL, this.forward, -0.1 * (1 - r));
     this.turn(bones.armR, this.forward, 0.1);
@@ -290,8 +350,24 @@ export class Man {
     this.turn(bones.neck, up, d.look * 0.25);
     this.turn(bones.head, up, d.look * 0.33);
 
-    // a hand up in front of his face, following his face as he looks round
+    // his left hand in his coat pocket, unless it has something else to do
     const cl = clamp01(d.coverL ?? 0) * (1 - r), cr = clamp01(d.coverR ?? 0);
+    const pocket = (1 - w) * (1 - r);
+    if (pocket > 0.01) {
+      const p = STANCE.pocket;
+      this.ik[3].set(p.x, p.y, p.z);
+      this.root.localToWorld(this.ik[3]);
+      // it goes with his hips as his weight shifts
+      this.ik[3].addScaledVector(this.right, STANCE.sway * 0.8 * weightOn(t) * this.root.scale.x);
+      this.elbow.copy(this.right).multiplyScalar(-1).addScaledVector(this.forward, -0.75);
+      this.limb(bones.armL, bones.foreL, bones.handL, pocket, this.elbow);
+      // and points down into it, under the cloth
+      const k = STANCE.into;
+      const from = bones.palmL.getWorldPosition(this.ik[4]).sub(bones.handL.getWorldPosition(this.ik[5])).normalize();
+      const to = this.elbow.copy(up).multiplyScalar(-1).addScaledVector(this.right, k.x).addScaledVector(this.forward, k.z).normalize();
+      this.aim(bones.handL, from, to.lerp(from, 1 - pocket).normalize());
+    }
+    // a hand up in front of his face, following his face as he looks round
     if (cl > 0 || cr > 0) {
       const yaw = this.follow * 0.42 + d.look * 0.58;
       const fwd = this.ik[4].copy(this.forward).applyAxisAngle(up, yaw);
@@ -301,28 +377,73 @@ export class Man {
     }
   }
 
-  /** Two-bone reach: the hand goes (by `w`) to just in front of his eyes, a little to its own side, the elbow out
-   *  and down like a man shading his face. `s` is 1 for his right arm, -1 for his left. */
+  /** How he stands: his hips over the leg that carries him (`on`: -1 left .. 1 right) and tilted by it, his spine
+   *  curving back over them, his knees finding their own bend, both soles flat where they were planted. */
+  private stand(on: number, breath: number) {
+    const b = this.bones!, s = this.root.scale.x, up = THREE.Object3D.DEFAULT_UP;
+    const hips = this.ik[0];
+    b.hips.getWorldPosition(hips);
+    hips.addScaledVector(this.right, STANCE.sway * on * s).addScaledVector(up, -(STANCE.drop + 0.0015 * breath) * s);
+    b.hips.position.copy(b.hips.parent!.worldToLocal(hips));
+    b.hips.updateWorldMatrix(false, true);
+    // the hip that carries him rides up: a turn about his forward axis, a touch of twist with it
+    this.turn(b.hips, this.forward, -STANCE.tilt * on);
+    this.turn(b.hips, up, 0.05 * on);
+    // the spine curves back the other way, so his shoulders tip toward the leg that carries him and his head stays level
+    this.turn(b.waist, this.forward, STANCE.tilt * 0.75 * on);
+    this.turn(b.back, this.forward, STANCE.tilt * 0.55 * on);
+    this.turn(b.chest, this.forward, STANCE.tilt * 0.15 * on);
+    this.turn(b.neck, this.forward, -STANCE.tilt * 0.45 * on);
+    // breath: the chest opens and lifts a little
+    this.turn(b.chest, this.right, 0.012 * breath);
+    this.turn(b.neck, this.right, -0.008 * breath);
+    for (const side of ["L", "R"] as const) {
+      const f = side === "L" ? STANCE.footL : STANCE.footR, out = side === "L" ? f.out : -f.out;
+      const thigh = side === "L" ? b.thighL : b.thighR, shin = side === "L" ? b.shinL : b.shinR, foot = side === "L" ? b.footL : b.footR;
+      this.ik[3].set(f.x, this.flatFoot.y, f.z);
+      this.root.localToWorld(this.ik[3]);
+      this.elbow.copy(this.forward).applyAxisAngle(up, out); // the knee bends the way the foot points
+      this.limb(thigh, shin, foot, 1, this.elbow);
+      // the sole flat on the floor, turned out
+      const world = this.root.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromAxisAngle(up, out)).multiply(this.flatFoot[side]);
+      foot.parent!.getWorldQuaternion(this.q);
+      foot.quaternion.copy(this.q.invert().multiply(world));
+      foot.updateWorldMatrix(false, true);
+    }
+  }
+
+  /** His hand to just in front of his eyes, a little to its own side, the elbow out and down like a man shading his
+   *  face. `s` is 1 for his right arm, -1 for his left. */
   private shield(arm: THREE.Bone, fore: THREE.Bone, hand: THREE.Bone, w: number, fwd: THREE.Vector3, side: THREE.Vector3, s: number) {
+    const T = this.ik[3], k = this.root.scale.x;
+    this.bones!.head.getWorldPosition(T);
+    T.addScaledVector(THREE.Object3D.DEFAULT_UP, 0.12 * k).addScaledVector(fwd, 0.17 * k).addScaledVector(side, 0.035 * s * k);
+    this.elbow.copy(side).multiplyScalar(s).addScaledVector(THREE.Object3D.DEFAULT_UP, -0.8).addScaledVector(fwd, 0.2);
+    this.limb(arm, fore, hand, w, this.elbow);
+  }
+
+  /** Two-bone reach: the end of the limb goes (by `w`) to `ik[3]` (world), its middle joint bending toward `pole`. */
+  private limb(upper: THREE.Bone, lower: THREE.Bone, end: THREE.Bone, w: number, pole: THREE.Vector3) {
     const [S, E, H, T] = this.ik;
-    const head = this.bones!.head;
-    head.getWorldPosition(T);
-    T.addScaledVector(THREE.Object3D.DEFAULT_UP, 0.12).addScaledVector(fwd, 0.17).addScaledVector(side, 0.035 * s);
-    arm.getWorldPosition(S); fore.getWorldPosition(E); hand.getWorldPosition(H);
+    upper.getWorldPosition(S); lower.getWorldPosition(E); end.getWorldPosition(H);
     T.lerp(H, 1 - w);
     const a = S.distanceTo(E), b = E.distanceTo(H);
     const dir = this.v.subVectors(T, S);
     const d = Math.min(a + b - 1e-3, Math.max(Math.abs(a - b) + 1e-3, dir.length()));
     dir.normalize();
     T.copy(S).addScaledVector(dir, d);
-    // the elbow: out to his side and down, off the line from shoulder to hand
-    const pole = new THREE.Vector3().copy(side).multiplyScalar(s).addScaledVector(THREE.Object3D.DEFAULT_UP, -0.8).addScaledVector(fwd, 0.2);
-    pole.addScaledVector(dir, -pole.dot(dir)).normalize();
+    // the joint: toward the pole, off the line from one end to the other. Part way there it eases over from where the
+    // limb bends now
+    const bend = new THREE.Vector3().subVectors(E, S);
+    bend.addScaledVector(dir, -bend.dot(dir));
+    if (bend.lengthSq() > 1e-8) bend.normalize();
+    const to = pole.clone().addScaledVector(dir, -pole.dot(dir)).normalize();
+    to.lerp(bend, Math.max(0, 1 - 2 * w)).normalize();
     const x = (a * a - b * b + d * d) / (2 * d), h = Math.sqrt(Math.max(0, a * a - x * x));
-    const elbow = new THREE.Vector3().copy(S).addScaledVector(dir, x).addScaledVector(pole, h);
-    this.aim(arm, E.sub(S).normalize(), elbow.sub(S).normalize());
-    fore.getWorldPosition(E); hand.getWorldPosition(H);
-    this.aim(fore, H.sub(E).normalize(), T.sub(E).normalize());
+    const mid = new THREE.Vector3().copy(S).addScaledVector(dir, x).addScaledVector(to, h);
+    this.aim(upper, E.sub(S).normalize(), mid.sub(S).normalize());
+    lower.getWorldPosition(E); end.getWorldPosition(H);
+    this.aim(lower, H.sub(E).normalize(), T.sub(E).normalize());
   }
 
   /** Turns a bone (in the world) so its direction `from` points along `to`. */
@@ -338,7 +459,7 @@ export class Man {
 
   private moved() {
     const b = this.bones!;
-    return [b.waist, b.back, b.chest, b.neck, b.head, b.armL, b.armR, b.foreL, b.foreR];
+    return [b.waist, b.back, b.chest, b.neck, b.head, b.armL, b.armR, b.foreL, b.foreR, b.hips, b.thighL, b.thighR, b.shinL, b.shinR, b.footL, b.footR, b.handL];
   }
 
   /** Turns a bone by `angle` about a world axis through its joint. */

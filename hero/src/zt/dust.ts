@@ -6,6 +6,7 @@
  */
 
 import * as THREE from "three";
+import { ADD_SHARP } from "./blend.ts";
 import { WALL, WALL_TOP } from "./wall.ts";
 
 /** How far a speck wanders from its place, metres (it never reaches the wall or the floor). */
@@ -71,7 +72,7 @@ const FRAG = /* glsl */ `
     float a = smoothstep(0.5, 0.12, r) * vLight;
     if (a < 0.004) discard;
     // a touch over white, so the brightest catch the glow
-    gl_FragColor = vec4(vec3(1.0, 0.98, 0.95) * 1.7 * a, 1.0);
+    gl_FragColor = vec4(vec3(1.0, 0.98, 0.95) * 1.7 * a, min(1.0, 2.0 * a));
   }
 `;
 
@@ -90,7 +91,7 @@ export class Dust {
       uniforms: { uTime: { value: 0 }, uPixel: { value: 1 } },
       transparent: true,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      ...ADD_SHARP,
     });
     this.points = new THREE.Points(geo, this.material);
     this.points.frustumCulled = false;

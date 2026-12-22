@@ -1,6 +1,9 @@
-/** The 3D scene: the wall of screens (one draw call), the blue floor and the screen that comes off the wall. */
+/** The 3D scene: the wall of screens (one draw call, one more for its reflection), the polished floor and the screen
+ *  that comes off the wall. The alpha of every pixel drawn says how sharp it is: 1 in focus .. 0 out of focus; the
+ *  lens (post.ts) reads it. */
 
 import * as THREE from "three";
+import { ADD_LIGHT } from "./blend.ts";
 import { WALL, WIDE_PANEL, WIDE_SMALL, layout, rowTurn, slotPose, type Panel } from "./wall.ts";
 
 const ROUND_BOX = /* glsl */ `
@@ -10,29 +13,38 @@ const ROUND_BOX = /* glsl */ `
   }
 `;
 
-/** Every picture of the wall in one texture, filled in as the pictures arrive. */
+
+/** Every picture of the wall in one texture, filled in as the pictures arrive. The sheet lives on the graphics chip only:
+ *  a canvas of its size cost more than 100 MB and froze the page while it was sent over. */
 export class Atlas {
-  readonly texture: THREE.CanvasTexture;
   readonly count: number;
-  private readonly ctx: CanvasRenderingContext2D;
-  private readonly cols: number;
+  /** How many pictures have arrived. */
+  arrived = 0;
+  /** Called with each picture as it goes into the sheet. */
+  onPicture?: (i: number, img: HTMLImageElement) => void;
+  private readonly sheet: THREE.WebGLRenderTarget;
+  private readonly cols = 8;
   private readonly cw: number;
   private readonly ch: number;
-  /** Pictures drawn on the canvas but not yet on the GPU. */
-  private readonly pending: number[] = [];
-  /** One picture, copied into its place in the texture on the GPU (a 9:16 cell, or two side by side for 16:9). */
+  /** Pictures loaded and unpacked, waiting for their turn. */
+  private waiting: { img: HTMLImageElement; i: number }[] = [];
+  /** Every picture that has loaded, to fill the sheet again if the device takes the graphics memory away. */
+  private readonly loaded: { img: HTMLImageElement; i: number }[] = [];
+  /** One picture at its size in the sheet, on its way there (a 9:16 cell, or two side by side for 16:9). */
   private readonly piece: THREE.Texture[];
   private readonly pieceCtx: CanvasRenderingContext2D[];
   /** Where each picture sits in the sheet, in cells; a 16:9 picture takes two cells side by side. */
   private readonly slot: number[] = [];
-  private last = 0;
   /** Which pictures are 16:9: they sit at the top of their cell at their own shape, never cropped to 9:16. */
   private readonly wide: boolean[];
+  /** The last picture put in the sheet, whether the sheet's small versions lack anything, and when they were made. */
+  private lastIn = -1;
+  private stale = false;
+  private madeAt = 0;
 
   constructor(urls: string[], width: number, maxTexture: number, wide: boolean[] = []) {
     this.count = Math.max(1, urls.length);
     this.wide = urls.map((_, i) => !!wide[i]);
-    this.cols = 8;
     let n = 0;
     for (let i = 0; i < this.count; i++) {
       if (this.wide[i] && n % this.cols === this.cols - 1) n++; // both cells on one line
@@ -44,35 +56,28 @@ export class Atlas {
     while (Math.round((cw * 16) / 9) * rows > maxTexture) cw = Math.floor(cw * 0.8);
     this.cw = cw;
     this.ch = Math.round((cw * 16) / 9);
-    const canvas = document.createElement("canvas");
-    canvas.width = this.cols * this.cw;
-    canvas.height = rows * this.ch;
-    this.ctx = canvas.getContext("2d")!;
-    // until a picture arrives its cell is a dim screen, never a hole
-    for (let i = 0; i < this.count; i++) {
-      const [x, y] = this.at(i);
-      const g = this.ctx.createLinearGradient(x, y, x, y + this.hOf(i));
-      g.addColorStop(0, "#2a2226"); g.addColorStop(1, "#151013");
-      this.ctx.fillStyle = g;
-      this.ctx.fillRect(x, y, this.wOf(i), this.hOf(i));
-    }
-    this.texture = new THREE.CanvasTexture(canvas);
-    this.texture.colorSpace = THREE.SRGBColorSpace;
-    this.texture.anisotropy = 4;
-    this.pieceCtx = [1, 2].map((k) => {
+    this.sheet = new THREE.WebGLRenderTarget(this.cols * this.cw, rows * this.ch, {
+      depthBuffer: false, colorSpace: THREE.SRGBColorSpace, anisotropy: 4,
+      generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter,
+    });
+    this.sheet.texture.flipY = true; // the pictures come top line first
+    this.pieceCtx = [0, -1].map((i) => {
       const cell = document.createElement("canvas");
-      cell.width = this.cw * k;
-      cell.height = k === 1 ? this.ch : this.hOf(-1);
+      cell.width = i < 0 ? this.cw * 2 : this.cw;
+      cell.height = i < 0 ? this.hOf(-1) : this.ch;
       return cell.getContext("2d")!;
     });
     this.piece = this.pieceCtx.map((c) => new THREE.Texture(c.canvas));
     urls.forEach((url, i) => {
       const img = new Image();
       img.decoding = "async";
-      img.onload = () => { this.draw(img, i); this.pending.push(i); };
+      // unpacked off the main thread first, so drawing it costs next to nothing
+      img.onload = () => { (img.decode ? img.decode().catch(() => undefined) : Promise.resolve()).then(() => { this.loaded.push({ img, i }); this.waiting.push({ img, i }); }); };
       img.src = url;
     });
   }
+
+  get texture(): THREE.Texture { return this.sheet.texture; }
 
   private at(i: number): [number, number] {
     const n = this.slot[i] ?? i;
@@ -87,55 +92,68 @@ export class Atlas {
   /** Whether picture i is 16:9. */
   isWide(i: number): boolean { return this.wide[((i % this.count) + this.count) % this.count]; }
 
-  private draw(img: HTMLImageElement, i: number) {
-    const [x, y] = this.at(i);
-    const cw = this.wOf(i), ch = this.hOf(i);
-    // cover: fill its part of the sheet, crop what spills over (nothing, when the shapes match)
-    const s = Math.max(cw / img.naturalWidth, ch / img.naturalHeight);
-    const w = img.naturalWidth * s, h = img.naturalHeight * s;
-    this.ctx.save();
-    this.ctx.beginPath(); this.ctx.rect(x, y, cw, ch); this.ctx.clip();
-    this.ctx.drawImage(img, x + (cw - w) / 2, y + (ch - h) / 2, w, h);
-    this.ctx.restore();
-  }
-
   /** The cell of picture `i` in texture coordinates: u, v (bottom left), width, height. */
   cell(i: number): [number, number, number, number] {
-    const W = this.ctx.canvas.width, H = this.ctx.canvas.height;
+    const W = this.sheet.width, H = this.sheet.height;
     const k = ((i % this.count) + this.count) % this.count, cw = this.wOf(k), ch = this.hOf(k);
     const [x, y] = this.at(k);
     return [x / W, 1 - (y + ch) / H, cw / W, ch / H];
   }
 
-  /** Sends the whole sheet to the GPU once, at the start, before anything moves. */
-  upload(renderer: THREE.WebGLRenderer) {
-    this.pending.length = 0;
-    renderer.initTexture(this.texture);
+  /** Makes the empty sheet, before anything moves: until a picture arrives its cell is a dim screen, never a hole. */
+  prepare(renderer: THREE.WebGLRenderer) {
+    const color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+    renderer.setRenderTarget(this.sheet);
+    renderer.setClearColor("#1d171a", 1);
+    renderer.clear(true, false, false);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(color, alpha);
+    this.stale = true;
   }
 
-  /** Copies the pictures that arrived into their cells on the GPU, a few at a time: only their own pixels, never the
-   *  whole sheet again (that froze the picture while the wall filled in). */
-  flush(renderer: THREE.WebGLRenderer, now: number) {
-    if (!this.pending.length || now - this.last < 90) return;
-    this.last = now;
-    const H = this.ctx.canvas.height;
-    const batch = this.pending.splice(0, 6);
-    const at = new THREE.Vector2();
-    batch.forEach((i, n) => {
-      const [x, y] = this.at(i);
-      const k = this.wide[i] ? 1 : 0, cw = this.wOf(i), ch = this.hOf(i);
-      this.pieceCtx[k].drawImage(this.ctx.canvas, x, y, cw, ch, 0, 0, cw, ch);
-      // the small mip levels are rebuilt once, after the last picture of the batch
-      this.texture.generateMipmaps = n === batch.length - 1;
-      renderer.copyTextureToTexture(this.piece[k], this.texture, null, at.set(x, H - y - ch));
+  /** After the device took the graphics memory away (a phone does, to a page left in the background): a new sheet, and
+   *  every picture goes in again. */
+  refill(renderer: THREE.WebGLRenderer) {
+    this.prepare(renderer);
+    this.arrived = 0;
+    this.lastIn = -1;
+    this.waiting = [...this.loaded];
+  }
+
+  /** Puts the pictures that arrived into the sheet, at most `most` of them a frame. The small versions the far rows
+   *  are drawn from are made again for the whole sheet, so only a few times while the wall fills in. */
+  flush(renderer: THREE.WebGLRenderer, now: number, most: number) {
+    const batch = this.waiting.splice(0, most);
+    const small = (this.stale || batch.length > 0) && (now - this.madeAt > 450 || this.arrived + batch.length >= this.count);
+    batch.forEach(({ img, i }, n) => {
+      const k = this.wide[i] ? 1 : 0, w = this.wOf(i), h = this.hOf(i);
+      // cover: fill its part of the sheet, crop what spills over (nothing, when the shapes match)
+      const s = Math.max(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * s, ih = img.naturalHeight * s;
+      this.pieceCtx[k].drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+      this.lastIn = i;
+      this.stale = true;
+      this.arrived++;
+      this.send(renderer, i, small && n === batch.length - 1);
+      this.onPicture?.(i, img);
     });
+    if (small && !batch.length && this.lastIn >= 0) this.send(renderer, this.lastIn, true);
+    if (small) this.madeAt = now;
+  }
+
+  private send(renderer: THREE.WebGLRenderer, i: number, small: boolean) {
+    const [x, y] = this.at(i);
+    this.texture.generateMipmaps = small;
+    renderer.copyTextureToTexture(this.piece[this.wide[i] ? 1 : 0], this.texture, null, new THREE.Vector2(x, this.sheet.height - y - this.hOf(i)));
     this.texture.generateMipmaps = true;
+    if (small) this.stale = false;
   }
 }
 
 /** The wall: every panel of every row, one instanced mesh. */
 export class Wall {
   readonly mesh: THREE.InstancedMesh;
+  /** The wall upside down under the floor, seen in its polish. */
+  readonly mirror: THREE.InstancedMesh;
   private readonly cells: THREE.InstancedBufferAttribute;
   private readonly dims: THREE.InstancedBufferAttribute;
   private readonly m = new THREE.Matrix4();
@@ -164,9 +182,14 @@ export class Wall {
       uGlow: { value: new THREE.Color("#2f62ff") },
       uAspect: { value: WALL.panelW / WALL.panelH }, // of the unscaled panel; each panel's own comes from its scale
       uTime: { value: 0 },
+      uHouse: { value: 1 }, // the house lights: how bright the screens on the wall are
+      uSoft: { value: 0 },  // how far out of focus the wall is
+      uNear: { value: 0 },  // and the screens that rush past close to the lens
     };
-    const mat = new THREE.ShaderMaterial({
+    const material = (mirror: boolean) => new THREE.ShaderMaterial({
       uniforms: this.uniforms,
+      defines: mirror ? { MIRROR: 1 } : {},
+      side: mirror ? THREE.DoubleSide : THREE.FrontSide,
       vertexShader: /* glsl */ `
         attribute vec4 aCell;
         attribute float aDim;
@@ -188,6 +211,9 @@ export class Wall {
           vDim = aDim * flick;
           vec4 world = modelMatrix * instanceMatrix * vec4(position, 1.0);
           vY = world.y;
+          #ifdef MIRROR
+            world.y = -world.y;
+          #endif
           vec4 mv = viewMatrix * world;
           vDepth = -mv.z;
           gl_Position = projectionMatrix * mv;
@@ -197,6 +223,7 @@ export class Wall {
         uniform vec3 uFog;
         uniform vec2 uFogRange;
         uniform vec3 uGlow;
+        uniform float uHouse; uniform float uSoft; uniform float uNear;
         varying vec2 vUv;
         varying vec4 vCell;
         varying float vDim;
@@ -208,16 +235,25 @@ export class Wall {
           vec2 p = (vUv - 0.5) * vec2(vShape, 1.0);
           float d = roundBox(p, vec2(0.5 * vShape, 0.5), 0.03 * max(1.0, vShape));
           if (d > 0.0) discard;
-          vec3 col = texture2D(uAtlas, vCell.xy + vUv * vCell.zw).rgb;
+          #ifdef MIRROR
+            // polished, not a mirror: the picture smears and dies away with height
+            vec3 col = texture2D(uAtlas, vCell.xy + vUv * vCell.zw, 3.5).rgb * exp(-vY * 0.13);
+          #else
+            vec3 col = texture2D(uAtlas, vCell.xy + vUv * vCell.zw).rgb;
+          #endif
           col *= 1.0 - 0.32 * smoothstep(-0.05, 0.0, d);
-          col *= vDim;
-          col += uGlow * 0.2 * exp(-vY * 0.2) * clamp(vDim, 0.25, 1.0);
-          gl_FragColor = vec4(mix(col, uFog, smoothstep(uFogRange.x, uFogRange.y, vDepth)), 1.0);
+          col *= vDim * mix(uHouse, 1.0, clamp(vDim - 1.0, 0.0, 1.0)); // a screen flaring white ignores the house lights
+          col += uGlow * 0.16 * exp(-vY * 0.28) * clamp(vDim, 0.25, 1.0);
+          float blur = clamp(uSoft + uNear * smoothstep(9.0, 2.5, vDepth), 0.0, 1.0);
+          gl_FragColor = vec4(mix(col, uFog, smoothstep(uFogRange.x, uFogRange.y, vDepth)), 1.0 - blur);
           #include <colorspace_fragment>
         }`,
     });
-    this.mesh = new THREE.InstancedMesh(geo, mat, n);
+    this.mesh = new THREE.InstancedMesh(geo, material(false), n);
     this.mesh.frustumCulled = false;
+    this.mirror = new THREE.InstancedMesh(geo, material(true), n);
+    this.mirror.instanceMatrix = this.mesh.instanceMatrix; // the same panels
+    this.mirror.frustumCulled = false;
     this.picture = new Int32Array(n);
     this.shown = new Uint8Array(n);
     this.panels.forEach((p, i) => { this.picture[i] = p.picture; this.restoreCell(i); });
@@ -273,36 +309,54 @@ export class Wall {
   }
 }
 
-/** The floor: a disc of blue light, a soft shadow under the figure. */
+/** The floor: dark and polished, a pool of blue light where he stands. The lower you look across it, the more of the
+ *  wall it gives back; the big screen lays its own colour on it. */
 export function makeFloor(): THREE.Mesh {
   const mat = new THREE.ShaderMaterial({
+    transparent: true,
     uniforms: {
-      uInner: { value: new THREE.Color("#3c74ff") }, uOuter: { value: new THREE.Color("#0b2bb0") }, uEdge: { value: new THREE.Color("#04082a") },
+      uInner: { value: new THREE.Color("#4a80ff") }, uOuter: { value: new THREE.Color("#0c2cb4") }, uEdge: { value: new THREE.Color("#02041a") },
       uFig: { value: new THREE.Vector2() }, uRadius: { value: WALL.radius },
+      uHouse: { value: 1 },
+      uScreen: { value: new THREE.Color(0, 0, 0) }, uScreenAt: { value: new THREE.Vector2() },
     },
     vertexShader: /* glsl */ `
-      varying vec2 vXZ;
+      varying vec3 vW;
       void main() {
         vec4 w = modelMatrix * vec4(position, 1.0);
-        vXZ = w.xz;
+        vW = w.xyz;
         gl_Position = projectionMatrix * viewMatrix * w;
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 uInner; uniform vec3 uOuter; uniform vec3 uEdge; uniform vec2 uFig; uniform float uRadius;
-      varying vec2 vXZ;
+      uniform float uHouse; uniform vec3 uScreen; uniform vec2 uScreenAt;
+      varying vec3 vW;
       void main() {
-        float r = length(vXZ) / uRadius;
-        vec3 col = mix(uInner, uOuter, smoothstep(0.0, 0.95, r));
-        col = mix(col, uEdge, smoothstep(0.86, 1.0, r));
+        float r = length(vW.xz) / uRadius;
+        vec2 him = vW.xz - uFig;
+        float d2 = dot(him, him);
+        // a lamp high up the well: a bright pool round him, falling away to near black at the wall
+        vec3 col = mix(uEdge, uOuter, exp(-d2 / 34.0));
+        col = mix(col, uInner, 0.8 * exp(-d2 / 7.5));
+        col *= uHouse * (1.0 - 0.75 * smoothstep(0.8, 1.0, r));
         // soft contact shadow round his feet (his long shadow is drawn separately)
-        vec2 s = (vXZ - uFig) / 0.45;
-        col *= 1.0 - 0.55 * exp(-dot(s, s));
-        gl_FragColor = vec4(col, 1.0);
+        col *= 1.0 - 0.6 * exp(-d2 / 0.16);
+        // the big screen's light lying on the floor before him
+        vec2 s = vW.xz - uScreenAt;
+        col += uScreen * exp(-dot(s, s) / 16.0);
+        // polish: near nothing straight down, a good part of the light at a low angle
+        float facing = clamp(normalize(cameraPosition - vW).y, 0.0, 1.0);
+        float shine = 0.04 + 0.62 * pow(1.0 - facing, 3.0);
+        gl_FragColor = vec4(col, 1.0 - shine);
         #include <colorspace_fragment>
       }`,
+    // the floor lets the reflection under it through, but its own pixels are always in focus
+    blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor,
   });
   const floor = new THREE.Mesh(new THREE.CircleGeometry(WALL.radius + 0.05, 128), mat);
   floor.rotation.x = -Math.PI / 2;
+  floor.renderOrder = -1; // before his shadow and the glows that lie over it
   return floor;
 }
 
@@ -327,6 +381,7 @@ export class Featured {
       uFitA: { value: new THREE.Vector4(1, 1, 0, 0) }, uFitB: { value: new THREE.Vector4(1, 1, 0, 0) },
       uColA: { value: new THREE.Color("#ff7a1a") }, uColB: { value: new THREE.Color("#ff7a1a") },
       uMix: { value: 0 }, uSize: { value: new THREE.Vector2(1, 1) }, uFrame: { value: 0.045 },
+      uSharp: { value: 1 }, // 1 in focus .. 0 out of focus: the focus is pulled from one video to the next
     };
     this.screen = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       uniforms: this.uniforms,
@@ -335,16 +390,19 @@ export class Featured {
         uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uAtlas;
         uniform vec4 uCellA; uniform vec4 uCellB; uniform float uReadyA; uniform float uReadyB;
         uniform vec4 uFitA; uniform vec4 uFitB; uniform vec3 uColA; uniform vec3 uColB;
-        uniform float uMix; uniform vec2 uSize; uniform float uFrame;
+        uniform float uMix; uniform vec2 uSize; uniform float uFrame; uniform float uSharp;
         varying vec2 vUv;
         ${ROUND_BOX}
         float hash(float n) { return fract(sin(n * 91.345) * 47453.21); }
+        // a video arrives as it is stored, not in linear light like the pictures (three.js leaves that to the
+        // material); without this every video is washed out
+        vec3 light(vec3 c) { return mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, vec3(lessThanEqual(c, vec3(0.04045)))); }
         vec3 pickA(vec2 uv) {
-          vec3 v = texture2D(uA, uv * uFitA.xy + uFitA.zw).rgb;
+          vec3 v = light(texture2D(uA, uv * uFitA.xy + uFitA.zw).rgb);
           return mix(texture2D(uAtlas, uCellA.xy + uv * uCellA.zw).rgb, v, uReadyA);
         }
         vec3 pickB(vec2 uv) {
-          vec3 v = texture2D(uB, uv * uFitB.xy + uFitB.zw).rgb;
+          vec3 v = light(texture2D(uB, uv * uFitB.xy + uFitB.zw).rgb);
           return mix(texture2D(uAtlas, uCellB.xy + uv * uCellB.zw).rgb, v, uReadyB);
         }
         void main() {
@@ -359,15 +417,16 @@ export class Featured {
           vec3 frame = mix(uColA, uColB, smoothstep(0.15, 0.85, uMix));
           vec3 col = local > 0.5 ? pickB(uv) : pickA(uv);
           col += bump * 0.9 * frame;
-          col = mix(col, frame, smoothstep(-uFrame - 0.008, -uFrame, d));
-          gl_FragColor = vec4(col, 1.0);
+          // a thin line of light round the picture, hot at its heart
+          col = mix(col, frame * 1.5, smoothstep(-uFrame - 0.012, -uFrame, d));
+          gl_FragColor = vec4(col, uSharp);
           #include <colorspace_fragment>
         }`,
     }));
-    this.glowUniforms = { uCol: this.uniforms.uColA, uColB: this.uniforms.uColB, uMix: this.uniforms.uMix, uSize: { value: new THREE.Vector2(1, 1) }, uPad: { value: 1.6 }, uOpacity: { value: 1 } };
+    this.glowUniforms = { uCol: this.uniforms.uColA, uColB: this.uniforms.uColB, uMix: this.uniforms.uMix, uSize: { value: new THREE.Vector2(1, 1) }, uPad: { value: 5 }, uOpacity: { value: 1 } };
     this.glow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
       uniforms: this.glowUniforms,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      transparent: true, depthWrite: false, ...ADD_LIGHT,
       vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
         uniform vec3 uCol; uniform vec3 uColB; uniform float uMix; uniform vec2 uSize; uniform float uPad; uniform float uOpacity;
@@ -376,7 +435,8 @@ export class Featured {
         void main() {
           vec2 outer = uSize + vec2(uPad);
           float d = roundBox((vUv - 0.5) * outer, uSize * 0.5, 0.07);
-          float a = d > 0.0 ? exp(-d * 3.2) * 0.5 : 0.0;
+          // close to the frame a tight glow, then a wide haze that is gone before the plane ends
+          float a = d > 0.0 ? (exp(-d * 4.0) * 0.4 + exp(-d * 1.1) * 0.16) * smoothstep(uPad * 0.5, uPad * 0.2, d) : 0.0;
           vec3 col = mix(uCol, uColB, smoothstep(0.15, 0.85, uMix));
           gl_FragColor = vec4(col * a * uOpacity, 1.0);
           #include <colorspace_fragment>

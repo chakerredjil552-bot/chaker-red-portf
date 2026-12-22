@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { GLTFLoader, type GLTF } from "three/examples/jsm/loaders/GLTFLoader.js";
-import { CLIP, COVER_PERIOD, Man, cover, STRIDE, WONDER_PACE, WONDER_PERIOD, wonder, type Drive } from "./man.ts";
+import { CLIP, GLANCE_PERIOD, Man, SHIFT_PERIOD, STRIDE, glance, weightOn, type Drive } from "./man.ts";
 
+const near = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) <= eps, `expected ${a} to be within ${eps} of ${b}`);
 const LIGHT = new THREE.Vector3(-0.55, -1, 0.42);
 /** Long enough for his upper body to catch up with his head, and a whole number of breaths (the idle clip is 2.5 s,
  *  played at 0.85), so the clip is back where it was. */
@@ -54,15 +55,54 @@ test("his walk is played by the distance he moves, so the planted foot stays put
   assert.ok(at("DEF-footR").z - r0 > 0.45, "the swinging foot moves on");
 });
 
-test("standing, his arms hang at his sides", async () => {
+test("standing, his right arm hangs at his side and his left hand is in his coat pocket", async () => {
   const { at, drive } = await dressed();
-  drive({});
-  for (const s of ["L", "R"]) {
-    const hand = at(`DEF-hand${s}`), arm = at(`DEF-upper_arm${s}`);
-    assert.ok(hand.y < 1.0 && hand.y > 0.7, `${s} hand at ${hand.y.toFixed(2)} m`);
-    assert.ok(Math.abs(hand.x) < 0.36 && Math.abs(hand.x - arm.x) < 0.17, `${s} hand ${hand.x.toFixed(2)} out from the body`);
-    assert.ok(Math.abs(hand.z - arm.z) < 0.16, `${s} hand hangs, not held forward`);
+  for (const time of [4, 14, 20, 25]) {
+    drive({ time });
+    const r = at("DEF-handR"), arm = at("DEF-upper_armR"), l = at("DEF-handL"), hips = at("DEF-hips");
+    assert.ok(r.y < 1.0 && r.y > 0.7, `right hand at ${r.y.toFixed(2)} m`);
+    assert.ok(Math.abs(r.x - arm.x) < 0.2 && Math.abs(r.z - arm.z) < 0.18, "it hangs, not held forward");
+    // the pocket: at the side of the hip, the fingers lower and further in than the wrist
+    assert.ok(l.y > 0.85 && l.y < 1.02 && l.x - hips.x > 0.05 && l.x - hips.x < 0.2 && Math.abs(l.z) < 0.1, `left hand at ${l.toArray().map((v) => v.toFixed(2))}`);
+    const tip = at("DEF-f_middle03L");
+    assert.ok(tip.y < l.y - 0.1 && tip.x < l.x, "it points down into the pocket");
   }
+});
+
+test("his hands are relaxed, not fists", async () => {
+  const { at, drive } = await dressed();
+  drive({ time: 4 });
+  const wrist = at("DEF-handR"), knuckle = at("DEF-f_middle01R"), tip = at("DEF-f_middle03R");
+  assert.ok(tip.distanceTo(wrist) > knuckle.distanceTo(wrist) + 0.03, "his fingertips are curled back to his palm");
+});
+
+test("he stands on both feet, planted and flat, while his weight goes slowly from one leg to the other", async () => {
+  const { at, drive, bone, man } = await dressed();
+  drive({ time: 0 });
+  const L = at("DEF-footL"), R = at("DEF-footR"), toe = at("DEF-toeL").y;
+  assert.ok(Math.abs(L.y - R.y) < 0.004 && L.y < 0.13, "both on the floor");
+  assert.ok(Math.abs(L.z - R.z) < 0.12 && L.x - R.x > 0.18 && L.x - R.x < 0.36, "side by side, not in a fighter's stance");
+  let left = 0, right = 0, last = at("DEF-hips").x;
+  for (let t = 0.1; t < SHIFT_PERIOD; t += 0.1) {
+    drive({ time: t, dt: 0.1 });
+    assert.ok(at("DEF-footL").distanceTo(L) < 0.006 && at("DEF-footR").distanceTo(R) < 0.006, `a foot slides at ${t.toFixed(1)} s`);
+    assert.ok(Math.abs(at("DEF-toeL").y - toe) < 0.004, `a sole tips at ${t.toFixed(1)} s`);
+    const hips = at("DEF-hips").x;
+    assert.ok(Math.abs(hips - last) < 0.008, `his hips jerk at ${t.toFixed(1)} s`);
+    last = hips;
+    if (weightOn(t) > 0.65) { right++; assert.ok(hips < -0.02, "his hips are over his right leg"); }
+    if (weightOn(t) < -0.65) { left++; assert.ok(hips > 0.015, "his hips are over his left leg"); }
+    // his head stays over his feet, whichever leg carries him
+    const head = at("DEF-head").x;
+    assert.ok(head > R.x && head < L.x, `he leans out over his foot at ${t.toFixed(1)} s`);
+    // knees never locked straight back or buckled
+    for (const s of ["L", "R"]) {
+      const a = at(`DEF-thigh${s}`), b = at(`DEF-shin${s}`), c = at(`DEF-foot${s}`), bend = b.clone().sub(a).angleTo(c.clone().sub(b));
+      assert.ok(bend < 0.75, `${s} knee bent ${bend.toFixed(2)}`);
+    }
+  }
+  assert.ok(left > 40 && right > 40, `left ${left}, right ${right}`);
+  assert.ok(bone("DEF-hips") && man.ready);
 });
 
 test("reaching, his left hand goes up and out toward the screen", async () => {
@@ -109,23 +149,19 @@ test("his head turns left and right, and up, on top of the clip", async () => {
   assert.ok(Math.abs(Math.atan2(now.x, now.z) - Math.atan2(base.x, base.z) - 0.5) < 0.06);
 });
 
-test("he wonders where he is: slow turns both ways with holds, smooth and repeating", () => {
-  let maxL = 0, maxR = 0, last = wonder(0), held = 0;
-  for (let t = 0.01; t < WONDER_PERIOD; t += 0.01) {
-    const w = wonder(t);
-    // never faster than about 1.8 radians a second times his pace: quick but smooth
-    assert.ok(Math.abs(w.look - last.look) < 0.019 * WONDER_PACE && Math.abs(w.lift - last.lift) < 0.019 * WONDER_PACE, `jump at ${t.toFixed(2)}`);
-    // he never looks up at the screens
-    assert.ok(w.lift >= 0 && w.lift <= 0.05, `looks up ${w.lift.toFixed(2)}`);
-    if (Math.abs(w.look - last.look) < 1e-4) held += 0.01;
-    maxL = Math.max(maxL, w.look); maxR = Math.min(maxR, w.look);
-    last = w;
+test("he glances round now and then, at the pace of a man with time, and mostly looks ahead at the screen", () => {
+  let maxL = 0, maxR = 0, ahead = 0, last = glance(0), speed = 0;
+  for (let t = 0.01; t < GLANCE_PERIOD; t += 0.01) {
+    const g = glance(t), v = (g - last) / 0.01;
+    assert.ok(Math.abs(v) < 1.6, `his head whips round at ${t.toFixed(2)}: ${v.toFixed(2)} rad/s`);
+    assert.ok(Math.abs(v - speed) < 0.12, `his head jerks at ${t.toFixed(2)}`);
+    if (Math.abs(g) < 0.02) ahead += 0.01;
+    maxL = Math.max(maxL, g); maxR = Math.min(maxR, g);
+    last = g; speed = v;
   }
-  // to both sides, and round over each shoulder
-  assert.ok(maxL > 1.7 && maxR < -1.7, "looks behind him over both shoulders");
-  assert.ok(held > 0.5, `holds his look for ${held.toFixed(1)} s of every ${WONDER_PERIOD}`);
-  const again = wonder(3.3 + WONDER_PERIOD), first = wonder(3.3);
-  assert.ok(Math.abs(again.look - first.look) < 1e-9 && Math.abs(again.lift - first.lift) < 1e-9, "repeats");
+  assert.ok(maxL > 1.2 && maxR < -0.6, "to both sides, and once round over his shoulder");
+  assert.ok(ahead / GLANCE_PERIOD > 0.4, `looks ahead ${((100 * ahead) / GLANCE_PERIOD).toFixed(0)}% of the time`);
+  near(glance(8.3 + GLANCE_PERIOD), glance(8.3));
 });
 
 test("his shoulders follow his head a moment later and a little less, then catch up", async () => {
@@ -141,14 +177,19 @@ test("his shoulders follow his head a moment later and a little less, then catch
   drive({ look: 0.8, dt: 0.1 });
   const head1 = yawOf("DEF-head") - head0, chest1 = yawOf("DEF-spine003") - chest0;
   assert.ok(head1 > 0.45, `head ${head1.toFixed(2)}`);
-  assert.ok(chest1 > 0 && chest1 < 0.24, `chest ${chest1.toFixed(3)}`);
-  // held: the chest has turned its share, a little under half the way, and no more
-  for (let i = 0; i < 60; i++) drive({ look: 0.8, dt: 1 / 30 });
-  const chest2 = yawOf("DEF-spine003") - chest0;
-  assert.ok(chest2 > 0.3 && chest2 < 0.38, `chest ${chest2.toFixed(2)}`);
+  assert.ok(chest1 > 0 && chest1 < 0.12, `chest ${chest1.toFixed(3)}`);
+  // then it swings after the head without a jolt, never past its share: a little under half the way
+  let last = chest1;
+  for (let i = 0; i < 60; i++) {
+    drive({ look: 0.8, dt: 1 / 30 });
+    const c = yawOf("DEF-spine003") - chest0;
+    assert.ok(c > last - 1e-4 && c - last < 0.03, `chest from ${last.toFixed(3)} to ${c.toFixed(3)} in one frame`);
+    last = c;
+  }
+  assert.ok(last > 0.3 && last < 0.38, `chest ${last.toFixed(2)}`);
 });
 
-test("now and then a hand goes up in front of his face, the right one, then the left", async () => {
+test("he shades his face from the flash with one hand, and lowers it again", async () => {
   const { at, drive } = await dressed();
   for (const [key, hand, other] of [["coverR", "DEF-handR", "DEF-handL"], ["coverL", "DEF-handL", "DEF-handR"]] as const) {
     drive({ [key]: 1, look: 0.5, dt: 1 / 30 });
@@ -156,18 +197,16 @@ test("now and then a hand goes up in front of his face, the right one, then the 
     // in front of his face, at eye height, close to it
     assert.ok(h.y > head.y + 0.03 && h.y < head.y + 0.25, `${hand} at height ${h.y.toFixed(2)} (head ${head.y.toFixed(2)})`);
     assert.ok(h.distanceTo(head) < 0.3, `${hand} ${h.distanceTo(head).toFixed(2)} m from his head`);
-    assert.ok(at(other).y < 1.0, "the other hand stays down");
+    assert.ok(at(other).y < 1.05, "the other hand stays down");
     drive({ dt: 1 / 30 });
-    assert.ok(at(hand).y < 1.0, "and down again after");
+    assert.ok(at(hand).y < 1.05, "and down again after");
   }
-  // the right first, then the left, never both at once, each for a couple of seconds
-  let r = 0, l = 0;
-  for (let t = 0; t < COVER_PERIOD; t += 0.01) {
-    const c = cover(t);
-    assert.ok(Math.min(c.left, c.right) === 0, "both hands up");
-    if (c.right > 0.9) r += 0.01;
-    if (c.left > 0.9) l += 0.01;
+  // on the way up it never swings far: no more than a hand's width between two frames of a one second lift
+  let last = at("DEF-handR");
+  for (let i = 1; i <= 60; i++) {
+    drive({ coverR: i / 60, dt: 1 / 60 });
+    const now = at("DEF-handR");
+    assert.ok(now.distanceTo(last) < 0.08, `the hand jumps ${now.distanceTo(last).toFixed(2)} m at ${i}`);
+    last = now;
   }
-  assert.ok(r > 1 && r < 2.5 && l > 1 && l < 2.5, `right ${r.toFixed(1)} s, left ${l.toFixed(1)} s`);
-  assert.ok(cover(2.5).right > 0.9 && cover(7.5).left > 0.9);
 });

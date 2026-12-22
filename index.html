@@ -7,11 +7,11 @@
 <meta name="description" content="Videos made by Chaker Redjil (Chaker Red): ads, promos and motion design.">
 <meta property="og:title" content="Chaker Red — Videos">
 <meta property="og:description" content="Ads, promos and motion design by Chaker Redjil.">
-<meta property="og:image" content="thumbs/duo-chocolate.jpg">
+<meta property="og:image" content="https://chakerredjil552-bot.github.io/chaker-red-portf/thumbs/duo-chocolate.jpg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bodoni+Moda:ital,opsz,wght@0,6..96,400..700;1,6..96,400&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="hero-assets/zoetrope.css?v=19">
+<link rel="stylesheet" href="hero-assets/zoetrope.css?v=23">
 <style>
   :root {
     --bg: #0c0a0b; --panel: #171110; --line: #2e2422; --text: #f2e9d6; --muted: #a8998a;
@@ -100,6 +100,8 @@
   .player { position: fixed; inset: 0; z-index: 40; display: none; align-items: center; justify-content: center;
     background: rgba(5,4,7,.96); padding: 16px; }
   .player.open { display: flex; }
+  /* a sideways swipe belongs to the player: the browser must not take it for its own "go back" */
+  .player, .player video { touch-action: pan-y pinch-zoom; overscroll-behavior: contain; }
   .player video { max-height: calc(100vh - 110px); max-width: 100%; aspect-ratio: 9 / 16; border-radius: 16px; background: #000; }
   .player video.wide { aspect-ratio: 16 / 9; width: min(1280px, calc(100vw - 32px), calc((100vh - 110px) * 16 / 9)); }
   .player .inner { display: flex; flex-direction: column; align-items: center; gap: 12px; }
@@ -159,12 +161,15 @@
     .chip { font-size: 12px; padding: 7px 4px; }
     .cta-box { padding: 36px 16px; border-radius: 22px; }
     .cta-link { min-width: 0; width: 100%; }
-    .player { padding: 8px; }
+    /* the arrows and the close button stand above the video, never on it */
+    .player { padding: calc(66px + env(safe-area-inset-top, 0px)) 8px calc(10px + env(safe-area-inset-bottom, 0px)); }
     .player video { max-height: calc(100vh - 90px); }
     .player video.wide { width: 100%; }
-    .player video { max-height: calc(100vh - 130px); }
-    .nav { width: 42px; height: 42px; background: rgba(20,18,26,.6); }
-    .nav.prev { left: 6px; } .nav.next { right: 6px; }
+    .player video { max-height: calc(100vh - 184px); max-height: calc(100dvh - 184px); }
+    .close { top: calc(12px + env(safe-area-inset-top, 0px)); }
+    .nav { top: calc(12px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; transform: none; background: var(--panel); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    .nav:hover { transform: none; }
+    .nav.prev { left: 14px; } .nav.next { right: auto; left: 68px; }
   }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translate(-50%, 20px); opacity: 0; transition: .3s;
     background: var(--accent); color: #fff; padding: 10px 16px; border-radius: 10px; font-weight: 500; z-index: 50; }
@@ -335,11 +340,18 @@
     PV.classList.toggle("wide", ratioOf(v) === "16:9");
     P.classList.add("open"); document.body.style.overflow = "hidden";
     PV.play().catch(() => {});
-    if (push) history.replaceState(null, "", "#" + v.id);
+    // a phone's back button closes the player instead of leaving the page; the next video replaces this one's entry
+    if (push) { if (history.state && history.state.player) history.replaceState({ player: 1 }, "", "#" + v.id); else history.pushState({ player: 1 }, "", "#" + v.id); }
   };
-  const close = () => {
+  const shut = () => {
+    if (!P.classList.contains("open")) return;
     PV.pause(); PV.removeAttribute("src"); PV.load();
     P.classList.remove("open"); document.body.style.overflow = "";
+  };
+  const close = () => {
+    shut();
+    if (history.state && history.state.player) history.back();
+    else if (location.hash) history.replaceState(null, "", location.pathname + location.search);
   };
   document.addEventListener("click", (e) => {
     const t = e.target.closest("[data-i]"); if (t) open(+t.dataset.i);
@@ -366,23 +378,34 @@
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); e.stopImmediatePropagation(); open(cur + (e.key === "ArrowRight" ? 1 : -1)); }
   }, true);
   // swipe left/right on phones
-  let sx = null;
-  P.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
-  P.addEventListener("touchend", (e) => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) open(cur + (dx < 0 ? 1 : -1)); });
+  // (not on the video's own controls: a finger on the time line looks for a moment, not for the next video)
+  let sx = null, sy = 0;
+  P.addEventListener("touchstart", (e) => {
+    const t = e.touches[0], b = PV.getBoundingClientRect();
+    const controls = e.target === PV && t.clientY > b.bottom - 90;
+    sx = e.touches.length > 1 || controls ? null : t.clientX; sy = t.clientY;
+  }, { passive: true });
+  P.addEventListener("touchend", (e) => {
+    if (sx === null) return;
+    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 60 && Math.abs(dx) > 1.6 * Math.abs(dy)) open(cur + (dx < 0 ? 1 : -1));
+  });
   P.addEventListener("click", (e) => { if (e.target === P) close(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape" && P.classList.contains("open")) close(); });
 
   // a shared link (#video-id) opens that video
   const fromHash = () => {
     const i = V.findIndex((v) => "#" + v.id === location.hash);
-    if (i < 0) return;
+    if (i < 0) { shut(); return; }
+    if (P.classList.contains("open") && cur === i) return;
     if (current !== "all" && ratioOf(V[i]) !== current) setFilter("all");
     const card = $(V[i].id); card.scrollIntoView({ block: "center" }); card.classList.add("hit");
     open(i, false);
   };
   fromHash();
   addEventListener("hashchange", fromHash);
+  addEventListener("popstate", () => { if (!(history.state && history.state.player)) shut(); });
 </script>
-<script src="hero-assets/zoetrope.js?v=19"></script>
+<script src="hero-assets/zoetrope.js?v=23"></script>
 </body>
 </html>

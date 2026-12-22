@@ -8,6 +8,7 @@ await build({
   format: "iife",
   target: ["es2020", "safari15"],
   legalComments: "none",
+  define: { __DEV__: "false" },
   outfile: "../hero-assets/zoetrope.js",
   logLevel: "info",
 });

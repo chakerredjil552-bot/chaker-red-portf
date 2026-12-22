@@ -3,7 +3,7 @@
  *
  *   intro    the well seen from above, the title over it
  *   descent  the camera sinks down the well; the rows of screens turn as you scroll
- *   land     the camera tilts up into the round room; the first video comes off the wall
+ *   land     the camera swings round him into the round room; the first video comes off the wall
  *   room     one stop per video: each one steps forward in turn
  *   exit     the camera rises out of the well
  *   end      the well, far below, a medallion under the last line
@@ -28,7 +28,7 @@ export interface Stage {
   active: number; // the video in front
 }
 
-export const planFor = (count: number): Plan => ({ intro: 0.9, descent: 2.6, land: 1.3, per: 0.8, count: Math.max(1, count), exit: 1.7, end: 1 });
+export const planFor = (count: number): Plan => ({ intro: 0.9, descent: 2.6, land: 1.8, per: 0.68, count: Math.max(1, count), exit: 2.4, end: 1 });
 
 export const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
 export const smoother = (t: number): number => { const x = clamp01(t); return x * x * x * (x * (x * 6 - 15) + 10); };
@@ -61,10 +61,30 @@ export function stageAt(p: Plan, s: number): Stage {
   return { name: "end", t: span(m.end, m.total), room: last, active: last };
 }
 
-/** Scroll positions the page settles on: the top, each video in the room, the end. */
+/** Scroll positions the page settles on: each video in the room. Everywhere else the camera stays where you leave it. */
 export function snapPoints(p: Plan): number[] {
   const m = marks(p);
-  return [0, ...Array.from({ length: p.count }, (_, k) => m.room + k * p.per), m.total];
+  return Array.from({ length: p.count }, (_, k) => m.room + k * p.per);
+}
+
+/** What a finger's stroke of `d` CSS pixels (+ onward, - back) in `ms` milliseconds asks for: one video on, one back,
+ *  or none. However long or hard it is, it is one video; a short quick flick counts as much as a long pull. */
+export function strokeOf(d: number, ms: number): -1 | 0 | 1 {
+  const far = Math.abs(d);
+  if (far < 40 && !(far > 16 && far / Math.max(1, ms) > 0.16)) return 0;
+  return d > 0 ? 1 : -1;
+}
+
+/** The video to settle on when a wheel or the scroll bar comes to rest at `s`, having rested on video `from` before
+ *  (null: it has only just come into the room). A small nudge is enough to move on to the next video; -1 means leave
+ *  the scroll alone: before the first video, or on the way out after the last. */
+export function settleOn(p: Plan, s: number, from: number | null): number {
+  const x = (s - marks(p).room) / p.per, last = p.count - 1;
+  if (x < -0.35 || x > last + 0.1) return -1;
+  if (from === null) return Math.min(last, Math.max(0, Math.round(x)));
+  const d = x - from;
+  if (from === 0 && d < -0.1) return -1; // going back up
+  return Math.min(last, Math.max(0, from + Math.sign(d) * Math.max(0, Math.ceil(Math.abs(d) - 0.1))));
 }
 
 /** The scroll position of one video's stop. */
