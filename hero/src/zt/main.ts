@@ -251,7 +251,8 @@ function start() {
     ray.setFromCamera(ptr, camera);
     const hit = ray.intersectObjects([featured.group, wall.mesh], true)[0];
     if (!hit) return null;
-    if (hit.object !== wall.mesh) return { front: true, k: shown };
+    // the video its words name, also in the moment when the screen is still changing from the one before
+    if (hit.object !== wall.mesh) return { front: true, k: stage.active };
     const id = hit.instanceId ?? -1;
     const cell = wall.cellOf(id);
     return { front: false, k: pictureVideo[cell] ?? -1 };
