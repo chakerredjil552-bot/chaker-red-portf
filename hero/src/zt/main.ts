@@ -156,6 +156,20 @@ function start() {
     const src = new URL(VIDEOS[k].file, location.href).href;
     if (el.src !== src) { el.src = src; el.load(); }
   };
+  // while the player is open the room lets go of its videos: a browser gives a file to one reader at a time, so the
+  // player would wait until the room had finished downloading the same video. The last picture stays on the screen,
+  // and the video goes on from there once the player is closed
+  let away: null | { at: number } = null, held = false;
+  const letGoOfVideos = () => {
+    away = { at: vA.currentTime };
+    held = vA.readyState >= 2;
+    for (const el of [vA, vB]) { el.pause(); if (el.hasAttribute("src")) { el.removeAttribute("src"); el.load(); } }
+  };
+  const takeVideosBack = (at: number) => {
+    away = null;
+    if (primed) { load(vA, shown); if (at > 0) vA.currentTime = at; }
+    if (swap) { load(vB, swap.k); vB.muted = !sound; play(vB); }
+  };
   // the first video loads only once the camera is on its way down, so the intro stays light
   let primed = false;
   U.uCellA.value.set(...atlas.cell(0));
@@ -346,7 +360,13 @@ function start() {
   const frame = (now: number) => {
     requestAnimationFrame(frame);
     // covered by the player or the list there is nothing to draw: the whole device is there for the video
-    if (covered()) { if (!vA.paused) vA.pause(); last = now; return; }
+    if (covered()) {
+      if (!vA.paused) vA.pause();
+      if (!away && player?.classList.contains("open")) letGoOfVideos();
+      last = now;
+      return;
+    }
+    if (away) takeVideosBack(away.at);
     // at rest, a fast screen gets every other picture: nobody sees the difference, the battery does
     const still = !ride && !cut && !swap && Math.abs(glide) < 0.01 && now - touchedAt > 600;
     if (!built || (still && now - last < 11)) return;
@@ -558,7 +578,7 @@ function start() {
     const want = fly > 0.25;
     if (want && vA.paused) play(vA);
     if (!want && !vA.paused) vA.pause();
-    readyA = vA.readyState >= 2 ? Math.min(1, readyA + dt * 4) : 0;
+    if (vA.readyState >= 2) { held = false; readyA = Math.min(1, readyA + dt * 4); } else if (!held) readyA = 0;
     U.uReadyA.value = readyA;
 
     // another video's turn: load it, then swap through the strips
@@ -590,6 +610,7 @@ function start() {
         U.uMix.value = 0;
         vB.pause();
         vA.muted = !sound;
+        held = false;
         shown = swap.k;
         if (flying) wall.setCellPicture(slot, atlas.cell(shown), isWide(VIDEOS[shown]));
         swap = null;
