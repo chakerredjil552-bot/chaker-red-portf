@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "porsche-911-edit",
+    title: "Porsche 911 — cold roads, hot edits",
+    tag: "Car edit after teejay.artz · Blender + EffectCraft · 911 by Karol Miklas (CC BY-SA 4.0) · Map © OpenStreetMap",
+    duration: "0:17",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/porsche-911-edit.mp4",
+    thumb: "thumbs/porsche-911-edit.jpg",
+    scenes: [2.45, 7.0, 8.75],
+  },
+  {
     id: "sent-from-above-remake",
     title: "Sent From Above — a Minecraft love story",
     tag: "Animation remake · 3D characters, block worlds & kinetic typography in Blender, after JMANIMATIONS · Music: Zak Azoury",
