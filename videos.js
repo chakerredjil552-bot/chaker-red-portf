@@ -12,7 +12,7 @@ window.VIDEOS = [
     duration: "0:17",
     ratio: "16:9",
     socialLikes: 0, // real likes this video got on social media; site likes add on top
-    file: "videos/porsche-911-edit.mp4",
+    file: "videos/porsche-911-edit.mp4?v=2",
     thumb: "thumbs/porsche-911-edit.jpg",
     scenes: [2.45, 7.0, 8.75],
   },
