@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "camel-sunset-night",
+    title: "Camel Sunset Night — from sunset to stars",
+    tag: "Quran video · Al-An'am 15–16, word by word · 3D camel, campfire & evening sky made in Blender",
+    duration: "0:27",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/camel-sunset-night.mp4",
+    thumb: "thumbs/camel-sunset-night.jpg",
+    scenes: [6.8, 10.5, 19.6],
+  },
+  {
     id: "bmw-m4-edit",
     title: "BMW M4 — drop, flash, dance",
     tag: "Car edit after KOBI.PROD · Blender + EffectCraft at 120 fps · BMW M4 by vecarz (CC BY 4.0) · Dancer: Shigure Ui",
