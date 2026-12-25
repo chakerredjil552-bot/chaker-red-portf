@@ -6,6 +6,17 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "bmw-m4-edit",
+    title: "BMW M4 — drop, flash, dance",
+    tag: "Car edit after KOBI.PROD · Blender + EffectCraft at 120 fps · BMW M4 by vecarz (CC BY 4.0) · Dancer: Shigure Ui",
+    duration: "0:13",
+    ratio: "16:9",
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/bmw-m4-edit.mp4",
+    thumb: "thumbs/bmw-m4-edit.jpg",
+    scenes: [3.4, 5.6, 8.8],
+  },
+  {
     id: "porsche-911-edit",
     title: "Porsche 911 — cold roads, hot edits",
     tag: "Car edit after teejay.artz · Blender + EffectCraft · 911 by Karol Miklas (CC BY-SA 4.0) · Map © OpenStreetMap",
