@@ -6,6 +6,226 @@
 //   previews/<id>-<n>.mp4 and .jpg (see README). Without scenes the video still gets a card on the ring.
 window.VIDEOS = [
   {
+    id: "hazimi-lemon",
+    title: "Al-Hazimi — the lemon and the pressure",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:16",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-lemon.mp4",
+    thumb: "thumbs/hazimi-lemon.jpg",
+    scenes: [0.2, 2.6, 13],
+  },
+  {
+    id: "hazimi-zero",
+    title: "Al-Hazimi — how much is your zero?",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:26",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-zero.mp4",
+    thumb: "thumbs/hazimi-zero.jpg",
+    scenes: [0.3, 12.2, 20.9],
+  },
+  {
+    id: "hazimi-last-day",
+    title: "Al-Hazimi — if today was your last day",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:20",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-last-day.mp4",
+    thumb: "thumbs/hazimi-last-day.jpg",
+    scenes: [0.2, 12.8, 16.6],
+  },
+  {
+    id: "hazimi-funerals",
+    title: "Al-Hazimi — the funerals of tomorrow",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:15",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-funerals.mp4",
+    thumb: "thumbs/hazimi-funerals.jpg",
+    scenes: [0.4, 2, 11],
+  },
+  {
+    id: "hazimi-money",
+    title: "Al-Hazimi — money reveals people",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:21",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-money.mp4",
+    thumb: "thumbs/hazimi-money.jpg",
+    scenes: [0.2, 9.4, 16],
+  },
+  {
+    id: "hazimi-rich",
+    title: "Al-Hazimi — the truly rich",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:19",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-rich.mp4",
+    thumb: "thumbs/hazimi-rich.jpg",
+    scenes: [0.2, 7.6, 15],
+  },
+  {
+    id: "hazimi-immunity",
+    title: "Al-Hazimi — your inner immunity",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:21",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-immunity.mp4",
+    thumb: "thumbs/hazimi-immunity.jpg",
+    scenes: [0.2, 5.8, 17.8],
+  },
+  {
+    id: "hazimi-full-moon",
+    title: "Al-Hazimi — his full moon",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:18",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-full-moon.mp4",
+    thumb: "thumbs/hazimi-full-moon.jpg",
+    scenes: [0.3, 8.4, 12.6],
+  },
+  {
+    id: "hazimi-cup",
+    title: "Al-Hazimi — rise and it gets small",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:15",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-cup.mp4",
+    thumb: "thumbs/hazimi-cup.jpg",
+    scenes: [0.2, 3.4, 5.2],
+  },
+  {
+    id: "hazimi-tests",
+    title: "Al-Hazimi — a place of tests",
+    tag: "Podcast clip edit · Yasser Al-Hazimi on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:19",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/hazimi-tests.mp4",
+    thumb: "thumbs/hazimi-tests.jpg",
+    scenes: [1.8, 4, 16],
+  },
+  {
+    id: "jaber-crises",
+    title: "Al-Jaber — crises break you or build you",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:18",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-crises.mp4",
+    thumb: "thumbs/jaber-crises.jpg",
+    scenes: [0.2, 3.6, 8.8],
+  },
+  {
+    id: "jaber-plant",
+    title: "Al-Jaber — bend like the plant",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:24",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-plant.mp4",
+    thumb: "thumbs/jaber-plant.jpg",
+    scenes: [0.2, 6.4, 20.2],
+  },
+  {
+    id: "jaber-gentle",
+    title: "Al-Jaber — be gentle with yourself",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:20",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-gentle.mp4",
+    thumb: "thumbs/jaber-gentle.jpg",
+    scenes: [0.2, 8.6, 16.4],
+  },
+  {
+    id: "jaber-five-stars",
+    title: "Al-Jaber — five stars, still not happy",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:25",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-five-stars.mp4",
+    thumb: "thumbs/jaber-five-stars.jpg",
+    scenes: [0.2, 9.8, 18.4],
+  },
+  {
+    id: "jaber-mecca",
+    title: "Al-Jaber — you are going to Mecca",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:24",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-mecca.mp4",
+    thumb: "thumbs/jaber-mecca.jpg",
+    scenes: [0.2, 6.4, 18.6],
+  },
+  {
+    id: "jaber-painkillers",
+    title: "Al-Jaber — running from your problems",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:19",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-painkillers.mp4",
+    thumb: "thumbs/jaber-painkillers.jpg",
+    scenes: [0.2, 5.4, 15.2],
+  },
+  {
+    id: "jaber-fear",
+    title: "Al-Jaber — fear is worse than the thing",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:19",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-fear.mp4",
+    thumb: "thumbs/jaber-fear.jpg",
+    scenes: [0.3, 6, 15.6],
+  },
+  {
+    id: "jaber-false-alarm",
+    title: "Al-Jaber — a false alarm",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:17",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-false-alarm.mp4",
+    thumb: "thumbs/jaber-false-alarm.jpg",
+    scenes: [0.3, 4.8, 14],
+  },
+  {
+    id: "jaber-family",
+    title: "Al-Jaber — your family first",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:26",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-family.mp4",
+    thumb: "thumbs/jaber-family.jpg",
+    scenes: [0.3, 6.2, 18.6],
+  },
+  {
+    id: "jaber-not-a-deal",
+    title: "Al-Jaber — not a business deal",
+    tag: "Podcast clip edit · Dr. Khaled Al-Jaber on Bedoon Waraq (بدون ورق) · Arabic kinetic titles, no music",
+    duration: "0:22",
+    ratio: "16:9", // made in 4:3; the file has black sides so it fills a 16:9 screen without stretching
+    socialLikes: 0, // real likes this video got on social media; site likes add on top
+    file: "videos/jaber-not-a-deal.mp4",
+    thumb: "thumbs/jaber-not-a-deal.jpg",
+    scenes: [0.3, 11, 18.4],
+  },
+  {
     id: "camel-sunset-night",
     title: "Camel Sunset Night — from sunset to stars",
     tag: "Quran video · Al-An'am 15–16, word by word · 3D camel, campfire & evening sky made in Blender",
